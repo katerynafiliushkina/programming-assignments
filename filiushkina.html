@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neon Sonic Space Flight</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Roboto+Mono&display=swap');
+
+        :root {
+            --bg-color: #050509;
+            --reactor-off: #2a2a40;
+            --neon-primary: #00f2fe; 
+            --neon-active: #ff0055;  
+            --text-color: #c0c0d0;
+            --shadow-neon: 0 0 15px rgba(0, 242, 254, 0.6);
+            --shadow-active: 0 0 25px rgba(255, 0, 85, 0.8);
+        }
+
+        body {
+            margin: 0;
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Roboto Mono', monospace;
+            overflow: hidden;
+            user-select: none;
+            background-image: 
+                radial-gradient(white, rgba(255,255,255,.2) 2px, transparent 3px),
+                radial-gradient(white, rgba(255,255,255,.15) 1px, transparent 2px);
+            background-size: 550px 550px, 350px 350px;
+            background-position: 0 0, 40px 60px;
+        }
+
+        .game-interface {
+            display: flex;
+            gap: 40px;
+            align-items: center;
+            padding: 30px;
+            background: rgba(10, 10, 20, 0.8);
+            border: 1px solid rgba(255,255,255,0.05);
+            border-radius: 20px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+            z-index: 10;
+        }
+
+        .reactor-core {
+            position: relative;
+            height: 450px;
+            width: 16px;
+            background: var(--reactor-off);
+            border-radius: 8px;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.8);
+            display: flex;
+            justify-content: center;
+            transition: 0.3s;
+        }
+
+        .reactor-core.active {
+            background: #1a000a;
+            box-shadow: inset 0 0 15px rgba(255,0,85,0.3), 0 0 20px rgba(255,0,85,0.1);
+        }
+
+        .slider-wrapper {
+            position: absolute;
+            top: 0; left: 0;
+            width: 450px;
+            height: 16px;
+            transform: rotate(-90deg) translate(-450px, 0);
+            transform-origin: top left;
+        }
+
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 100%;
+            background: transparent;
+            outline: none;
+            cursor: pointer;
+        }
+
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 30px;
+            height: 30px;
+            background: #fff;
+            border-radius: 5px;
+            border: 2px solid var(--neon-primary);
+            box-shadow: var(--shadow-neon);
+            transition: 0.2s;
+        }
+
+        input[type=range].engaging::-webkit-slider-thumb {
+            background: var(--neon-active);
+            border-color: #fff;
+            box-shadow: var(--shadow-active);
+            transform: scale(1.1);
+        }
+
+        .dashboard {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            width: 220px;
+        }
+
+        h1 {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.5rem;
+            color: #fff;
+            text-transform: uppercase;
+            text-shadow: 0 0 10px var(--neon-primary);
+            margin: 0;
+        }
+
+        .stat-card {
+            background: rgba(255,255,255,0.03);
+            padding: 15px;
+            border-radius: 10px;
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .stat-label { font-size: 0.75rem; color: #808090; text-transform: uppercase; }
+        .stat-value { font-size: 1.4rem; font-weight: bold; color: var(--neon-primary); }
+
+        .thrust-btn {
+            font-family: 'Orbitron', sans-serif;
+            padding: 20px;
+            background: transparent;
+            color: var(--neon-primary);
+            border: 2px solid var(--neon-primary);
+            border-radius: 10px;
+            font-weight: bold;
+            cursor: pointer;
+            text-transform: uppercase;
+            transition: 0.1s;
+        }
+
+        .thrust-btn:active {
+            color: #fff;
+            background: var(--neon-active);
+            border-color: #fff;
+            box-shadow: var(--shadow-active);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-interface">
+        <div class="reactor-core" id="core">
+            <div class="slider-wrapper">
+                <input type="range" id="ship" min="0" max="1000" value="0" step="1">
+            </div>
+        </div>
+
+        <div class="dashboard">
+            <h1>Audio Drive</h1>
+            <div class="stat-card">
+                <div class="stat-label">Core Power</div>
+                <div class="stat-value"><span id="altVal">0</span>%</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Engine Status</div>
+                <div id="statusText" class="stat-value" style="font-size: 1rem;">IDLE</div>
+            </div>
+            <button class="thrust-btn" id="burnBtn">Engage Thrust</button>
+        </div>
+    </div>
+
+    <script>
+        const ship = document.getElementById('ship');
+        const core = document.getElementById('core');
+        const burnBtn = document.getElementById('burnBtn');
+        const altDisplay = document.getElementById('altVal');
+        const statusText = document.getElementById('statusText');
+
+        let altitude = 0;      
+        let velocity = 0;      
+        let bgPos = 0;
+        const gravity = -0.18;  
+        const enginePower = 0.45;  
+        const airResistance = 0.992; 
+        let isThrusting = false;
+
+        let audioCtx = null;
+        let oscillator = null;
+        let gainNode = null;
+
+        function initAudio() {
+            if (audioCtx) return;
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            oscillator = audioCtx.createOscillator();
+            gainNode = audioCtx.createGain();
+            oscillator.type = 'sawtooth';
+            oscillator.frequency.setValueAtTime(100, audioCtx.currentTime);
+            gainNode.gain.setValueAtTime(0, audioCtx.currentTime);
+            oscillator.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            oscillator.start();
+            statusText.textContent = "DRIVE ACTIVE";
+            statusText.style.color = "var(--neon-primary)";
+        }
+
+        function updateAudio() {
+            if (!audioCtx) return;
+            const freq = 100 + (altitude / 1000) * 400;
+            const vol = (altitude / 1000) * 0.3;
+            oscillator.frequency.setTargetAtTime(freq, audioCtx.currentTime, 0.05);
+            gainNode.gain.setTargetAtTime(vol, audioCtx.currentTime, 0.05);
+        }
+
+        // Події
+        function startThrust() {
+            initAudio();
+            isThrusting = true;
+            ship.classList.add('engaging');
+            core.classList.add('active');
+        }
+
+        function stopThrust() {
+            isThrusting = false;
+            ship.classList.remove('engaging');
+            core.classList.remove('active');
+        }
+
+        burnBtn.addEventListener('mousedown', startThrust);
+        window.addEventListener('mouseup', stopThrust);
+        burnBtn.addEventListener('touchstart', (e) => { startThrust(); e.preventDefault(); });
+        window.addEventListener('touchend', stopThrust);
+
+        function physicsLoop() {
+            if (isThrusting) velocity += enginePower;
+            velocity += gravity;
+            velocity *= airResistance;
+            altitude += velocity;
+
+            if (altitude <= 0) { altitude = 0; velocity = 0; }
+            if (altitude >= 1000) { altitude = 1000; velocity = 0; }
+
+            // Оновлення повзунка та цифр
+            ship.value = altitude;
+            altDisplay.textContent = Math.round(altitude / 10);
+
+            bgPos += (velocity + 1);
+            document.body.style.backgroundPosition = `0px ${bgPos}px, 40px ${bgPos * 1.5}px`;
+
+            updateAudio();
+
+            requestAnimationFrame(physicsLoop);
+        }
+
+        physicsLoop();
+    </script>
+</body>
+</html>
